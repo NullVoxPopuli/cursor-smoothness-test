@@ -40,7 +40,9 @@
     "@embroider/router": "^3.0.6",
     "@glimmer/component": "^2.2.1",
     "decorator-transforms": "^2.4.0",
-    "ember-source": "~7.4.2"
+    "ember-source": "~7.4.2",
+    "nvp.ui": "^0.15.0",
+    "reactiveweb": "^1.9.4"
   },
   "devDependencies": {
     "@babel/core": "^8.1.4",
