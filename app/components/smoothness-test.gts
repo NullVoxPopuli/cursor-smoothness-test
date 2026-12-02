@@ -8,7 +8,7 @@ import { getPromiseState } from "reactiveweb/get-promise-state";
 import { Report } from "#components/report.gts";
 import { assess } from "#utils/assess.ts";
 import { fixed } from "#utils/format.ts";
-import { Recorder } from "#utils/recorder.ts";
+import { copyTrail, Recorder } from "#utils/recorder.ts";
 
 import type { Assessment } from "#utils/assess.ts";
 
@@ -38,22 +38,27 @@ export class SmoothnessTest extends Component {
     if (this.isRecording) return;
 
     const surface = event.currentTarget as HTMLElement;
-    const canvas = surface.querySelector("canvas");
+    const preview = surface.querySelector("canvas");
+    const overlay = surface.parentElement?.querySelector<HTMLCanvasElement>(".test__overlay");
 
-    if (!canvas) return;
+    if (!preview || !overlay) return;
 
-    this.request = this.recorder
-      .record(surface, canvas)
-      .then((recording) => recording && assess(recording));
+    this.request = this.recorder.record(overlay).then((recording) => {
+      if (!recording) return undefined;
+
+      copyTrail(overlay, preview);
+
+      return assess(recording);
+    });
   };
 
   <template>
     <section class="test" aria-labelledby="test-heading">
       <h2 id="test-heading">Cursor smoothness</h2>
       <p>
-        Click the box, then move the mouse fast in all directions for
+        Click the box, then move the mouse fast all over the window for
         {{TEST_SECONDS}}
-        seconds. Each dot is one position that the OS gave the browser.
+        seconds. Each dot is one position that the OS gave the browser. Escape cancels.
       </p>
 
       <button
@@ -80,6 +85,14 @@ export class SmoothnessTest extends Component {
           {{/if}}
         </span>
       </button>
+
+      {{! The overlay lets pointer events through, so the page under it stays usable. }}
+      <canvas
+        class="test__overlay"
+        data-recording={{this.isRecording}}
+        aria-hidden="true"
+        data-test-overlay
+      ></canvas>
 
       {{#if this.isRecording}}
         <div class="test__controls">

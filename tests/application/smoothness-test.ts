@@ -1,4 +1,4 @@
-import { click, find, settled, visit, waitFor } from "@ember/test-helpers";
+import { click, find, settled, triggerKeyEvent, visit, waitFor } from "@ember/test-helpers";
 import { module, test } from "qunit";
 import { setupApplicationTest } from "ember-qunit";
 
@@ -27,7 +27,7 @@ module("Application | smoothness test", function (hooks) {
     );
   });
 
-  test("records pointer movement and shows a result", async function (assert) {
+  test("records pointer movement outside the box and shows a result", async function (assert) {
     await visit("/");
 
     const surface = find("[data-test-surface]") as HTMLElement;
@@ -41,16 +41,18 @@ module("Application | smoothness test", function (hooks) {
 
     assert.dom("[data-test-status]").hasText("Move the mouse to start.");
 
-    const rect = surface.getBoundingClientRect();
     const start = performance.now();
 
     while (performance.now() - start < TEST_SECONDS * 1000 + 200) {
       const t = performance.now() / 100;
 
-      surface.dispatchEvent(
+      /**
+       * The body is outside the box, so this checks that the whole window records.
+       */
+      document.body.dispatchEvent(
         new PointerEvent("pointermove", {
-          clientX: rect.left + rect.width / 2 + 100 * Math.cos(t),
-          clientY: rect.top + rect.height / 2 + 100 * Math.sin(t),
+          clientX: 150 + 100 * Math.cos(t),
+          clientY: 150 + 100 * Math.sin(t),
           pointerType: "mouse",
           bubbles: true,
         }),
@@ -82,6 +84,18 @@ module("Application | smoothness test", function (hooks) {
     await waitFor("[data-test-cancel]");
     await click("[data-test-cancel]");
 
+    assert.dom("[data-test-report]").doesNotExist();
+    assert.dom("[data-test-status]").hasText("Click here to start.");
+  });
+
+  test("Escape cancels a recording", async function (assert) {
+    await visit("/");
+
+    void click("[data-test-surface]");
+    await waitFor("[data-test-cancel]");
+    await triggerKeyEvent(document.body, "keydown", "Escape");
+
+    assert.dom("[data-test-cancel]").doesNotExist();
     assert.dom("[data-test-report]").doesNotExist();
     assert.dom("[data-test-status]").hasText("Click here to start.");
   });

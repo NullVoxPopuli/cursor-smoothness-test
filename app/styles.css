@@ -135,6 +135,21 @@ h3 {
   height: 100%;
 }
 
+.test__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: 100vw;
+  height: 100vh;
+  color: var(--color-primary);
+  pointer-events: none;
+  visibility: hidden;
+
+  &[data-recording] {
+    visibility: visible;
+  }
+}
+
 .test__status {
   position: relative;
   padding: var(--padding-1) var(--padding-2);
