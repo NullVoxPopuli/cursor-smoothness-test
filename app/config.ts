@@ -8,7 +8,11 @@ interface Config {
 
 const ENV: Config = {
   environment: import.meta.env.DEV ? "development" : "production",
-  rootURL: "/",
+  /**
+   * Vite's `base`, so that the router works under a sub path,
+   * such as on GitHub Pages.
+   */
+  rootURL: import.meta.env.BASE_URL,
   locationType: "history",
   EmberENV: {},
   APP: {},
