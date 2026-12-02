@@ -56,7 +56,7 @@ export const Report: TOC<{ Args: { assessment: Assessment } }> = <template>
         <dd data-test-stat="refresh">{{fixed @assessment.refresh.hz 1}} Hz</dd>
       </div>
       <div>
-        <dt>Position reports from the {{@assessment.pointerType}}</dt>
+        <dt>Position reports from the {{@assessment.device}}</dt>
         <dd data-test-stat="report-rate">{{whole @assessment.reportHz}} per second</dd>
       </div>
       <div>

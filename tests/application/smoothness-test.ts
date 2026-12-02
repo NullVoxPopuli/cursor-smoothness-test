@@ -40,6 +40,7 @@ module("Application | smoothness test", function (hooks) {
     await waitFor("[data-test-cancel]");
 
     assert.dom("[data-test-status]").hasText("Move the mouse to start.");
+    assert.dom(document.documentElement).hasAttribute("data-recording");
 
     const start = performance.now();
 
@@ -64,7 +65,10 @@ module("Application | smoothness test", function (hooks) {
     await settled();
 
     assert.dom("[data-test-report]").exists();
-    assert.dom("[data-test-status]").hasText("Click to test again.");
+    assert.dom(document.documentElement).doesNotHaveAttribute("data-recording");
+    assert
+      .dom("[data-test-status]")
+      .hasText("Click to test again. Each dot is one position from the OS.");
 
     /**
      * Synthetic events have no coalesced positions,
@@ -85,7 +89,9 @@ module("Application | smoothness test", function (hooks) {
     await click("[data-test-cancel]");
 
     assert.dom("[data-test-report]").doesNotExist();
-    assert.dom("[data-test-status]").hasText("Click here to start.");
+    assert
+      .dom("[data-test-status]")
+      .hasText("Click here, then move the mouse all over the window for 5 seconds.");
   });
 
   test("Escape cancels a recording", async function (assert) {
@@ -97,6 +103,8 @@ module("Application | smoothness test", function (hooks) {
 
     assert.dom("[data-test-cancel]").doesNotExist();
     assert.dom("[data-test-report]").doesNotExist();
-    assert.dom("[data-test-status]").hasText("Click here to start.");
+    assert
+      .dom("[data-test-status]")
+      .hasText("Click here, then move the mouse all over the window for 5 seconds.");
   });
 });

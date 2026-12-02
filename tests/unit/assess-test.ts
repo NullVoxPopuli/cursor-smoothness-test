@@ -9,6 +9,13 @@ interface Simulation {
   refreshHz: number;
   reportHz: number;
   seconds: number;
+  pointerType?: string;
+
+  /**
+   * Every `liftEvery` ms, the finger is off the screen for `liftMs`.
+   */
+  liftEvery?: number;
+  liftMs?: number;
 
   /**
    * Every `holdEvery` ms, reports reach the browser only `holdMs` later,
@@ -29,8 +36,26 @@ function simulate(options: Simulation): Recording {
   const samples: Sample[] = [];
   const frames: Frame[] = [];
 
+  const isLifted = (t: number) =>
+    options.liftEvery !== undefined &&
+    options.liftMs !== undefined &&
+    t % options.liftEvery < options.liftMs;
+
+  let wasLifted = false;
+
   for (let t = 0; t < totalMs; t += reportMs) {
-    samples.push({ t, x: 200 + 100 * Math.cos(t / 100), y: 200 + 100 * Math.sin(t / 100) });
+    if (isLifted(t)) {
+      wasLifted = true;
+      continue;
+    }
+
+    samples.push({
+      t,
+      x: 200 + 100 * Math.cos(t / 100),
+      y: 200 + 100 * Math.sin(t / 100),
+      startsStroke: wasLifted,
+    });
+    wasLifted = false;
   }
 
   const arrival = (sample: Sample) => {
@@ -53,10 +78,16 @@ function simulate(options: Simulation): Recording {
       next++;
     }
 
-    frames.push({ t, samples: count });
+    frames.push({ t, samples: count, lifted: isLifted(t) || isLifted(t - frameMs) });
   }
 
-  return { samples, events: frames.length, frames, pointerType: "mouse", coalesced: true };
+  return {
+    samples,
+    events: frames.length,
+    frames,
+    pointerType: options.pointerType ?? "mouse",
+    coalesced: true,
+  };
 }
 
 module("analyzeFrames", function () {
@@ -143,5 +174,43 @@ module("assess", function () {
     const result = assess(simulate({ refreshHz: 60, reportHz: 1000, seconds: 0.2 }));
 
     assert.strictEqual(result.verdict, "too-short");
+  });
+
+  test("a touch screen is named in the findings", function (assert) {
+    const result = assess(
+      simulate({ refreshHz: 120, reportHz: 60, seconds: 3, pointerType: "touch" }),
+    );
+
+    assert.strictEqual(result.device, "touch screen");
+    assert.true(
+      (result.findings[0] as string).startsWith(
+        "The touch screen reports about 60 times per second",
+      ),
+      result.findings[0],
+    );
+  });
+
+  test("frames while the finger is off the screen are not stalls", function (assert) {
+    const result = assess(
+      simulate({
+        refreshHz: 60,
+        reportHz: 240,
+        seconds: 3,
+        pointerType: "touch",
+        liftEvery: 500,
+        liftMs: 40,
+      }),
+    );
+
+    assert.strictEqual(result.stalledFrames, 0);
+    assert.strictEqual(result.verdict, "smooth");
+  });
+
+  test("a few stalls from a report rate close to the refresh rate are smooth", function (assert) {
+    const result = assess(simulate({ refreshHz: 60, reportHz: 58, seconds: 3 }));
+
+    assert.true(result.stalledFrames > 0, `${result.stalledFrames} stalled frames`);
+    assert.strictEqual(result.verdict, "smooth");
+    assert.deepEqual(result.findings, ["Each frame got a new position, at an even pace."]);
   });
 });

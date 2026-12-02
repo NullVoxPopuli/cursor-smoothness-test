@@ -64,6 +64,11 @@ export interface Assessment {
   pointerType: string;
 
   /**
+   * What reported the positions, in words: "mouse", "touch screen" or "pen".
+   */
+  device: string;
+
+  /**
    * False when the browser gave one sample per event.
    * Then the report rate is only the event rate,
    * and the browser can hide reports that the OS sent.
@@ -85,7 +90,11 @@ function reportIntervals(recording: Recording) {
   const all: number[] = [];
 
   for (let i = 1; i < recording.samples.length; i++) {
-    const delta = (recording.samples[i] as Sample).t - (recording.samples[i - 1] as Sample).t;
+    const current = recording.samples[i] as Sample;
+
+    if (current.startsStroke) continue;
+
+    const delta = current.t - (recording.samples[i - 1] as Sample).t;
 
     if (delta > 0) all.push(delta);
   }
@@ -129,6 +138,13 @@ function movingFrames(frames: Frame[], pause: number): boolean[] {
   return moving;
 }
 
+export function deviceName(pointerType: string) {
+  if (pointerType === "touch") return "touch screen";
+  if (pointerType === "pen") return "pen";
+
+  return "mouse";
+}
+
 function round(value: number) {
   return Math.round(value);
 }
@@ -150,9 +166,11 @@ export function assess(recording: Recording): Assessment {
   let stalledFrames = 0;
 
   for (let i = 0; i < recording.frames.length; i++) {
-    if (!isMoving[i]) continue;
+    const frame = recording.frames[i] as Frame;
 
-    const count = (recording.frames[i] as Frame).samples;
+    if (!isMoving[i] || frame.lifted) continue;
+
+    const count = frame.samples;
 
     timeline.push(count);
 
@@ -168,6 +186,8 @@ export function assess(recording: Recording): Assessment {
   for (let i = 1; i < recording.samples.length; i++) {
     const previous = recording.samples[i - 1] as Sample;
     const current = recording.samples[i] as Sample;
+
+    if (current.startsStroke) continue;
 
     if (current.t - previous.t < pause && current.x === previous.x && current.y === previous.y) {
       duplicates++;
@@ -210,6 +230,7 @@ export function assess(recording: Recording): Assessment {
     perFrame,
     timeline,
     pointerType: recording.pointerType,
+    device: deviceName(recording.pointerType),
     coalesced: recording.coalesced,
   };
 
@@ -237,19 +258,21 @@ function judge(a: Assessment) {
 
   if (!a.coalesced) {
     findings.push(
-      `This browser gave one position per event, so the real report rate of the ${a.pointerType} is unknown. ` +
+      `This browser gave one position per event, so the real report rate of the ${a.device} is unknown. ` +
         `Chrome and Firefox give every position.`,
     );
   }
 
-  if (a.reportHz < a.refresh.hz * 0.95) {
+  const slowReports = a.reportHz < a.refresh.hz * 0.95;
+
+  if (slowReports) {
     findings.push(
-      `The ${a.pointerType} reports about ${report} times per second, slower than the ${refresh} Hz screen. ` +
+      `The ${a.device} reports about ${report} times per second, slower than the ${refresh} Hz screen. ` +
         `About ${percent(a.expectedStallRate)} of frames get no new position, so the cursor stops on those frames.`,
     );
   } else if (unevenSteps) {
     findings.push(
-      `The ${a.pointerType} reports about ${report} times per second, between one and two times the ${refresh} Hz screen. ` +
+      `The ${a.device} reports about ${report} times per second, between one and two times the ${refresh} Hz screen. ` +
         `Some frames get one new position and some get two, so the steps of the cursor are uneven.`,
     );
   }
@@ -284,7 +307,8 @@ function judge(a: Assessment) {
   if (stallRate > 0.1) {
     a.verdict = "choppy";
   } else if (
-    stallRate > 0.02 ||
+    (slowReports && stallRate > 0.02) ||
+    unexplained > 0.02 ||
     unevenSteps ||
     a.intervalVariation > 0.35 ||
     duplicateRate > 0.05

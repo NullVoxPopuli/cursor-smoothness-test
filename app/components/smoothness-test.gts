@@ -17,10 +17,51 @@ export const TEST_SECONDS = 5;
 const seconds = (ms: number) => fixed(ms / 1000, 1);
 const percent = (fraction: number) => Math.round(fraction * 100);
 
+type Input = "mouse" | "touch" | "pen";
+
+const WORDS: Record<Input, { start: string; begin: string; again: string }> = {
+  mouse: {
+    start: `Click here, then move the mouse all over the window for ${TEST_SECONDS} seconds.`,
+    begin: "Move the mouse to start.",
+    again: "Click to test again. Each dot is one position from the OS.",
+  },
+  touch: {
+    start: `Tap here, then drag a finger all over the screen for ${TEST_SECONDS} seconds.`,
+    begin: "Drag a finger to start.",
+    again: "Tap to test again. Each dot is one position from the OS.",
+  },
+  pen: {
+    start: `Tap here, then drag the pen all over the screen for ${TEST_SECONDS} seconds.`,
+    begin: "Drag the pen to start.",
+    again: "Tap to test again. Each dot is one position from the OS.",
+  },
+};
+
+/**
+ * Before the first tap or click, the primary pointer of the device is the best guess.
+ */
+function primaryInput(): Input {
+  return window.matchMedia("(pointer: coarse)").matches ? "touch" : "mouse";
+}
+
+function inputOf(event: MouseEvent): Input {
+  const type = "pointerType" in event ? (event as PointerEvent).pointerType : "";
+
+  if (type === "touch" || type === "pen") return type;
+  if (type === "mouse") return "mouse";
+
+  return primaryInput();
+}
+
 export class SmoothnessTest extends Component {
   recorder = new Recorder(TEST_SECONDS * 1000);
 
   @tracked request: Promise<Assessment | undefined> | undefined;
+  @tracked input: Input = primaryInput();
+
+  get words() {
+    return WORDS[this.input];
+  }
 
   get state() {
     return this.request ? getPromiseState(this.request) : undefined;
@@ -43,6 +84,7 @@ export class SmoothnessTest extends Component {
 
     if (!preview || !overlay) return;
 
+    this.input = inputOf(event);
     this.request = this.recorder.record(overlay).then((recording) => {
       if (!recording) return undefined;
 
@@ -53,14 +95,7 @@ export class SmoothnessTest extends Component {
   };
 
   <template>
-    <section class="test" aria-labelledby="test-heading">
-      <h2 id="test-heading">Cursor smoothness</h2>
-      <p>
-        Click the box, then move the mouse fast all over the window for
-        {{TEST_SECONDS}}
-        seconds. Each dot is one position that the OS gave the browser. Escape cancels.
-      </p>
-
+    <section class="test" aria-label="Smoothness test">
       <button
         type="button"
         class="test__surface"
@@ -76,12 +111,12 @@ export class SmoothnessTest extends Component {
               {{seconds this.recorder.elapsedMs}}
               s
             {{else}}
-              Move the mouse to start.
+              {{this.words.begin}}
             {{/if}}
           {{else if this.assessment}}
-            Click to test again.
+            {{this.words.again}}
           {{else}}
-            Click here to start.
+            {{this.words.start}}
           {{/if}}
         </span>
       </button>
@@ -101,7 +136,9 @@ export class SmoothnessTest extends Component {
             value={{percent this.recorder.progress}}
             aria-label="Test progress"
           ></progress>
-          <Button @onClick={{this.recorder.cancel}} data-test-cancel>Cancel</Button>
+          <Button @onClick={{this.recorder.cancel}} @tooltip="Escape" data-test-cancel>
+            Cancel
+          </Button>
         </div>
       {{/if}}
     </section>
