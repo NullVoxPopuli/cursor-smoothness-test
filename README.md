@@ -2,7 +2,7 @@
 
 A cursor looks smooth when each screen refresh gets a new pointer position.
 This app measures the refresh rate of your screen.
-Then you move the mouse fast over a test area for 5 seconds, and the app records every position that the OS gives the browser.
+Then you move the mouse all over the window for 5 seconds, or drag a finger or pen on a touch screen. The app records every position that the OS gives the browser.
 
 The result shows:
 

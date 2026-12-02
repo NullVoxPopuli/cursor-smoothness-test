@@ -7,6 +7,12 @@ export interface Sample {
   t: number;
   x: number;
   y: number;
+
+  /**
+   * The first sample after a finger or pen touched down.
+   * The time since the sample before it is not a report interval.
+   */
+  startsStroke: boolean;
 }
 
 export interface Frame {
@@ -19,6 +25,13 @@ export interface Frame {
    * How many samples arrived since the previous frame.
    */
   samples: number;
+
+  /**
+   * A finger or pen was off the screen during this frame,
+   * or touched down and did not move yet.
+   * No positions are expected then.
+   */
+  lifted: boolean;
 }
 
 export interface Recording {
@@ -44,6 +57,7 @@ export interface Recording {
 
 /**
  * Records pointer positions and animation frames over the whole window.
+ * Mouse moves count without a button, touch and pen moves count while dragging.
  *
  * The time starts at the first movement, so the time to get ready does not count.
  *
@@ -82,6 +96,9 @@ export class Recorder {
     let counted = 0;
     let drawn = 0;
     let done = false;
+    let down = true;
+    let liftedSinceFrame = false;
+    let newStroke = false;
 
     const draw = trail(canvas, canvas.getBoundingClientRect());
 
@@ -99,7 +116,13 @@ export class Recorder {
       if (coalesced.length > 0) coalescedSeen = true;
 
       for (const item of list) {
-        samples.push({ t: item.timeStamp, x: item.clientX, y: item.clientY });
+        samples.push({
+          t: item.timeStamp,
+          x: item.clientX,
+          y: item.clientY,
+          startsStroke: newStroke,
+        });
+        newStroke = false;
       }
 
       if (firstMove === undefined) {
@@ -108,12 +131,37 @@ export class Recorder {
       }
     };
 
+    /**
+     * A mouse moves without a button, so only touch and pen lift.
+     */
+    const onDown = (event: PointerEvent) => {
+      if (event.pointerType === "mouse") return;
+
+      down = true;
+      newStroke = true;
+    };
+
+    const onUp = (event: PointerEvent) => {
+      if (event.pointerType === "mouse") return;
+
+      down = false;
+      liftedSinceFrame = true;
+    };
+
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") this.cancel();
     };
 
     window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
     window.addEventListener("keydown", onKey);
+
+    /**
+     * Stops touch drags from scrolling the page, see `html[data-recording]` in the styles.
+     */
+    document.documentElement.setAttribute("data-recording", "");
 
     this.elapsedMs = 0;
     this.started = false;
@@ -122,7 +170,11 @@ export class Recorder {
       const finish = (result: Recording | undefined) => {
         done = true;
         window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerdown", onDown);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
         window.removeEventListener("keydown", onKey);
+        document.documentElement.removeAttribute("data-recording");
         this.#cancel = undefined;
         resolve(result);
       };
@@ -133,7 +185,12 @@ export class Recorder {
         if (done) return;
 
         if (firstMove !== undefined) {
-          frames.push({ t: time, samples: samples.length - counted });
+          frames.push({
+            t: time,
+            samples: samples.length - counted,
+            lifted: !down || liftedSinceFrame || newStroke,
+          });
+          liftedSinceFrame = false;
           counted = samples.length;
           drawn = draw(samples, drawn);
           this.elapsedMs = time - firstMove;

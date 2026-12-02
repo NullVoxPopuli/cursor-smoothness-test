@@ -19,12 +19,6 @@ import { SmoothnessTest } from "#components/smoothness-test.gts";
           </header>
 
           <main>
-            <p>
-              A cursor looks smooth when each screen refresh gets a new position. This page measures
-              the refresh rate of your screen, and how often the OS gives the browser a new pointer
-              position.
-            </p>
-
             <RefreshRate />
             <SmoothnessTest />
           </main>

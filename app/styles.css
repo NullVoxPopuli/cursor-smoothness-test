@@ -82,7 +82,6 @@ h3 {
   white-space: nowrap;
 }
 
-.card,
 .test,
 .report {
   display: grid;
@@ -90,16 +89,37 @@ h3 {
   justify-items: start;
 }
 
-.card__value {
-  font-size: 2.5rem;
-  font-weight: bold;
-  line-height: 1.1;
+.refresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-2) var(--gap-4);
   font-variant-numeric: tabular-nums;
+
+  strong {
+    font-size: 1.25rem;
+  }
 }
 
-.card__detail,
+.refresh__detail {
+  font-size: 0.875rem;
+}
+
+.refresh__detail,
 .report__hint {
   color: color-mix(in oklab, var(--color-text) 70%, transparent);
+}
+
+/**
+ * Set by the recorder, so that a touch drag anywhere moves the pointer
+ * instead of scrolling or selecting text.
+ */
+html[data-recording] {
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .test__surface {
@@ -108,7 +128,7 @@ h3 {
   place-items: center;
   width: 100%;
   height: min(60vh, 36rem);
-  padding: 0;
+  padding: var(--padding-4);
   font: inherit;
   color: var(--color-primary);
   cursor: crosshair;
@@ -152,6 +172,8 @@ h3 {
 
 .test__status {
   position: relative;
+  max-width: 28rem;
+  text-align: center;
   padding: var(--padding-1) var(--padding-2);
   color: var(--color-text);
   font-variant-numeric: tabular-nums;
