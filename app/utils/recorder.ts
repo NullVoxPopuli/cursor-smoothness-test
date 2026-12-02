@@ -43,9 +43,11 @@ export interface Recording {
 }
 
 /**
- * Records pointer positions and animation frames on a surface.
+ * Records pointer positions and animation frames over the whole window.
  *
  * The time starts at the first movement, so the time to get ready does not count.
+ *
+ * Escape cancels.
  */
 export class Recorder {
   readonly durationMs: number;
@@ -70,7 +72,7 @@ export class Recorder {
   /**
    * Resolves with `undefined` when the recording is cancelled.
    */
-  record(surface: HTMLElement, canvas: HTMLCanvasElement): Promise<Recording | undefined> {
+  record(canvas: HTMLCanvasElement): Promise<Recording | undefined> {
     const samples: Sample[] = [];
     const frames: Frame[] = [];
     let events = 0;
@@ -81,8 +83,7 @@ export class Recorder {
     let drawn = 0;
     let done = false;
 
-    const rect = surface.getBoundingClientRect();
-    const draw = trail(canvas, rect);
+    const draw = trail(canvas, canvas.getBoundingClientRect());
 
     const onMove = (event: PointerEvent) => {
       events++;
@@ -98,11 +99,7 @@ export class Recorder {
       if (coalesced.length > 0) coalescedSeen = true;
 
       for (const item of list) {
-        samples.push({
-          t: item.timeStamp,
-          x: item.clientX - rect.left,
-          y: item.clientY - rect.top,
-        });
+        samples.push({ t: item.timeStamp, x: item.clientX, y: item.clientY });
       }
 
       if (firstMove === undefined) {
@@ -111,7 +108,12 @@ export class Recorder {
       }
     };
 
-    surface.addEventListener("pointermove", onMove);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") this.cancel();
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("keydown", onKey);
 
     this.elapsedMs = 0;
     this.started = false;
@@ -119,7 +121,8 @@ export class Recorder {
     return new Promise((resolve) => {
       const finish = (result: Recording | undefined) => {
         done = true;
-        surface.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("keydown", onKey);
         this.#cancel = undefined;
         resolve(result);
       };
@@ -148,6 +151,28 @@ export class Recorder {
       requestAnimationFrame(tick);
     });
   }
+}
+
+/**
+ * Draws a scaled copy of the trail into the preview canvas,
+ * so that the trail stays in view after the full window overlay hides.
+ */
+export function copyTrail(from: HTMLCanvasElement, to: HTMLCanvasElement) {
+  const rect = to.getBoundingClientRect();
+  const scale = window.devicePixelRatio || 1;
+
+  to.width = Math.round(rect.width * scale);
+  to.height = Math.round(rect.height * scale);
+
+  const context = to.getContext("2d");
+
+  if (!context || from.width === 0 || from.height === 0) return;
+
+  const fit = Math.min(to.width / from.width, to.height / from.height);
+  const width = from.width * fit;
+  const height = from.height * fit;
+
+  context.drawImage(from, (to.width - width) / 2, (to.height - height) / 2, width, height);
 }
 
 /**
