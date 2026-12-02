@@ -1,6 +1,19 @@
 # cursor-smoothness-test
 
-An Ember application created with `ember.nvp`.
+A cursor looks smooth when each screen refresh gets a new pointer position.
+This app measures the refresh rate of your screen.
+Then you move the mouse fast over a test area for 5 seconds, and the app records every position that the OS gives the browser.
+
+The result shows:
+
+- how often the pointer reports a position, and how often the browser dispatches `pointermove`
+- how many frames got no new position, so the cursor stood still on them
+- how even the time between reports is, and how many reports repeat a position
+
+Chrome and Firefox give every position that the OS reports (`getCoalescedEvents()`).
+Other browsers give one position per event, so the app cannot see the real report rate there.
+
+The app is generated with [ember.nvp](https://github.com/NullVoxPopuli/ember.nvp).
 
 ## Getting Started
 
